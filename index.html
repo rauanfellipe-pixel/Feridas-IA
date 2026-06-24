@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="WoundAI"/>
+<meta name="theme-color" content="#1c4ed8"/>
+<meta name="description" content="Avaliação clínica de feridas com IA para enfermagem intensivista"/>
+<link rel="manifest" href="manifest.json"/>
+<link rel="apple-touch-icon" href="icons/icon-192.png"/>
+<title>WoundAI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:       #0d1117;
+  --surface:  #161b22;
+  --surface2: #1c2128;
+  --border:   #21262d;
+  --borderhi: #30363d;
+  --text:     #e6edf3;
+  --muted:    #7d8590;
+  --accent:   #58a6ff;
+  --green:    #3fb950;
+  --warn:     #d29922;
+  --danger:   #f85149;
+  --radius:   12px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bot: env(safe-area-inset-bottom, 0px);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+html, body { height: 100%; overflow: hidden; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  font-size: 15px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── App shell ── */
+#app { display: flex; flex-direction: column; height: 100%; }
+
+/* ── Status bar spacer ── */
+.status-bar {
+  background: #0d1117;
+  height: var(--safe-top);
+  flex-shrink: 0;
+}
+
+/* ── Top bar ── */
+.topbar {
+  background: rgba(13,17,23,.95);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.topbar-icon {
+  width: 36px; height: 36px;
+  background: linear-gradient(135deg,#1c4ed8,#58a6ff);
+  border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; flex-shrink: 0;
+}
+.topbar-title { font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 17px; }
+.topbar-sub   { font-size: 11px; color: var(--muted); }
+.install-hint {
+  margin-left: auto;
+  font-size: 10px;
+  background: rgba(88,166,255,.1);
+  color: var(--accent);
+  border: 1px solid rgba(88,166,255,.2);
+  border-radius: 6px;
+  padding: 4px 8px;
+  text-align: center;
+  line-height: 1.3;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* ── Tab bar ── */
+.tabs {
+  display: flex;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.tab {
+  flex: 1;
+  padding: 11px 8px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: color .2s, border-color .2s;
+  font-weight: 500;
+  user-select: none;
+}
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab-icon { font-size: 18px; display: block; margin-bottom: 2px; }
+
+/* ── Scrollable content ── */
+.screen { display: none; flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 14px calc(14px + var(--safe-bot)); }
+.screen.active { display: block; }
+
+/* ── Cards ── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: 14px;
+  overflow: hidden;
+}
+.card-head {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--muted);
+  display: flex; align-items: center; gap: 6px;
+}
+.card-body { padding: 14px; }
+
+/* ── Upload zone ── */
+.upload-zone {
+  border: 2px dashed var(--borderhi);
+  border-radius: 10px;
+  padding: 36px 16px;
+  text-align: center;
+  position: relative;
+  cursor: pointer;
+  transition: border-color .2s, background .2s;
+}
+.upload-zone.drag { border-color: var(--accent); background: rgba(88,166,255,.05); }
+.upload-zone input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.upload-zone .uz-icon { font-size: 44px; margin-bottom: 10px; }
+.upload-zone strong { display: block; font-size: 15px; margin-bottom: 4px; }
+.upload-zone p { font-size: 12px; color: var(--muted); }
+
+/* Camera button */
+.cam-btn {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; padding: 12px;
+  background: var(--surface2); border: 1px solid var(--borderhi);
+  color: var(--text); border-radius: 9px; font-size: 14px; font-weight: 500;
+  cursor: pointer; margin-top: 10px; font-family: inherit;
+  transition: background .2s;
+}
+.cam-btn:active { background: var(--borderhi); }
+
+/* Preview */
+#preview-wrap { display: none; margin-top: 12px; position: relative; }
+#preview-img  { width: 100%; border-radius: 9px; border: 1px solid var(--border); max-height: 280px; object-fit: contain; background: #000; }
+.clear-btn {
+  position: absolute; top: 8px; right: 8px;
+  background: rgba(13,17,23,.85); border: 1px solid var(--borderhi);
+  color: var(--muted); border-radius: 6px; padding: 5px 10px;
+  cursor: pointer; font-size: 13px;
+}
+
+/* ── Form ── */
+label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 500; }
+select, input[type=number], textarea {
+  width: 100%; background: var(--bg); border: 1px solid var(--borderhi);
+  color: var(--text); border-radius: 8px; padding: 10px 12px;
+  font-size: 14px; font-family: inherit; margin-bottom: 12px;
+  appearance: none; -webkit-appearance: none;
+  transition: border-color .2s;
+}
+select:focus, input[type=number]:focus, textarea:focus { outline: none; border-color: var(--accent); }
+textarea { resize: none; min-height: 80px; }
+
+/* ── Analyze btn ── */
+.analyze-btn {
+  width: 100%; padding: 15px;
+  background: linear-gradient(135deg,#1c4ed8,#2563eb);
+  color: #fff; border: none; border-radius: 10px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 15px; font-weight: 600;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  transition: opacity .2s, transform .1s;
+  margin-top: 4px;
+}
+.analyze-btn:active:not(:disabled) { transform: scale(.98); }
+.analyze-btn:disabled { opacity: .45; }
+
+/* ── Result ── */
+.result-empty {
+  text-align: center; padding: 60px 20px; color: var(--muted);
+}
+.result-empty .re-icon { font-size: 56px; margin-bottom: 16px; }
+.result-empty strong  { display: block; color: var(--text); font-size: 16px; margin-bottom: 8px; }
+.result-empty p       { font-size: 13px; line-height: 1.6; }
+
+/* Severity */
+.severity {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 13px; border-radius: 20px; font-size: 12px; font-weight: 600;
+  font-family: 'IBM Plex Mono', monospace;
+}
+.sev-low    { background: rgba(63,185,80,.12); color: var(--green); border: 1px solid rgba(63,185,80,.25); }
+.sev-medium { background: rgba(210,153,34,.12); color: var(--warn); border: 1px solid rgba(210,153,34,.25); }
+.sev-high   { background: rgba(248,81,73,.12); color: var(--danger); border: 1px solid rgba(248,81,73,.25); }
+
+/* Section */
+.res-sec { margin-bottom: 16px; }
+.res-title {
+  font-size: 10px; text-transform: uppercase; letter-spacing: .08em;
+  color: var(--muted); font-weight: 600;
+  padding-bottom: 7px; border-bottom: 1px solid var(--border); margin-bottom: 10px;
+}
+
+/* Tags */
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag  { background: #1f2937; border: 1px solid var(--borderhi); border-radius: 5px; padding: 4px 9px; font-size: 12px; }
+.tag.blue { background: rgba(88,166,255,.1); border-color: rgba(88,166,255,.3); color: var(--accent); }
+
+/* Wound bed grid */
+.bed-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bed-item { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+.bed-item-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 4px; }
+.bed-item-val   { font-size: 13px; }
+
+/* Coverage card */
+.cov-card {
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 10px; padding: 13px; margin-bottom: 10px;
+}
+.cov-badge {
+  font-size: 10px; padding: 3px 8px; border-radius: 4px;
+  font-family: 'IBM Plex Mono', monospace; font-weight: 600;
+  display: inline-block; margin-bottom: 7px;
+}
+.cb-1 { background: rgba(63,185,80,.12); color: var(--green); border: 1px solid rgba(63,185,80,.2); }
+.cb-2 { background: rgba(88,166,255,.12); color: var(--accent); border: 1px solid rgba(88,166,255,.2); }
+.cb-3 { background: rgba(210,153,34,.1);  color: var(--warn);   border: 1px solid rgba(210,153,34,.2); }
+.cov-name { font-weight: 600; font-size: 15px; margin-bottom: 3px; }
+.cov-cat  { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+.cov-row  { font-size: 13px; margin-bottom: 4px; }
+.cov-row span { color: var(--muted); }
+
+/* Precaution */
+.precaution {
+  display: flex; gap: 8px; padding: 9px 11px;
+  background: rgba(248,81,73,.06); border-left: 3px solid var(--danger);
+  border-radius: 0 7px 7px 0; margin-bottom: 7px; font-size: 13px;
+}
+
+/* Alert box */
+.alert-box {
+  background: rgba(210,153,34,.07); border: 1px solid rgba(210,153,34,.25);
+  border-radius: 9px; padding: 12px; font-size: 13px; margin-bottom: 10px;
+}
+
+/* Referral */
+.referral {
+  background: rgba(88,166,255,.07); border: 1px solid rgba(88,166,255,.2);
+  border-radius: 9px; padding: 12px; font-size: 13px;
+}
+
+/* Skeleton */
+.skel { background: var(--border); border-radius: 5px; height: 15px; margin-bottom: 10px; animation: pulse 1.3s ease infinite; }
+.skel.w80 { width: 80%; } .skel.w60 { width: 60%; } .skel.w40 { width: 40%; }
+@keyframes pulse { 0%,100%{opacity:.35} 50%{opacity:.75} }
+
+/* Spinner */
+.spinner { width: 18px; height: 18px; border: 2px solid rgba(255,255,255,.2); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Error */
+.error-box { background: rgba(248,81,73,.08); border: 1px solid rgba(248,81,73,.3); border-radius: 9px; padding: 14px; font-size: 13px; color: var(--danger); }
+
+/* Info screen */
+.info-section { margin-bottom: 20px; }
+.info-title { font-size: 14px; font-weight: 600; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+.info-item { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; align-items: flex-start; }
+.info-item:last-child { border-bottom: none; }
+.info-em { font-size: 18px; flex-shrink: 0; margin-top: 2px; }
+.info-item p { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.disclaimer {
+  background: rgba(210,153,34,.07); border: 1px solid rgba(210,153,34,.2);
+  border-radius: 10px; padding: 14px; font-size: 12px; color: var(--muted);
+  line-height: 1.7; margin-top: 14px;
+}
+.disclaimer strong { color: var(--warn); }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="status-bar"></div>
+
+  <!-- Top bar -->
+  <div class="topbar">
+    <div class="topbar-icon">🩺</div>
+    <div>
+      <div class="topbar-title">WoundAI</div>
+      <div class="topbar-sub">Avaliação de Feridas · UTI</div>
+    </div>
+    <div class="install-hint" id="install-hint" style="display:none">
+      ⬇️ Instalar<br>app
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <div class="tab active" data-tab="input">
+      <span class="tab-icon">📷</span>Avaliar
+    </div>
+    <div class="tab" data-tab="result">
+      <span class="tab-icon">📊</span>Resultado
+    </div>
+    <div class="tab" data-tab="info">
+      <span class="tab-icon">ℹ️</span>Info
+    </div>
+  </div>
+
+  <!-- ── SCREEN: Input ── -->
+  <div class="screen active" id="screen-input">
+
+    <div class="card">
+      <div class="card-head">📷 Foto da Ferida</div>
+      <div class="card-body">
+        <div class="upload-zone" id="drop-zone">
+          <input type="file" id="file-input" accept="image/*"/>
+          <div class="uz-icon">🖼️</div>
+          <strong>Toque para escolher foto</strong>
+          <p>Da galeria ou tirar nova foto</p>
+        </div>
+        <button class="cam-btn" id="cam-btn">
+          📸 Abrir câmera diretamente
+        </button>
+        <input type="file" id="cam-input" accept="image/*" capture="environment" style="display:none"/>
+        <div id="preview-wrap">
+          <img id="preview-img" alt="Prévia"/>
+          <button class="clear-btn" id="clear-btn">✕</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">📋 Contexto Clínico</div>
+      <div class="card-body">
+        <label>Tipo suspeito de ferida</label>
+        <select id="wound-type">
+          <option value="">— Selecione —</option>
+          <option>Úlcera por pressão (LPP)</option>
+          <option>Ferida cirúrgica</option>
+          <option>Ferida traumática</option>
+          <option>Úlcera venosa</option>
+          <option>Úlcera arterial</option>
+          <option>Ferida diabética / neuropática</option>
+          <option>Queimadura</option>
+          <option>Deiscência</option>
+          <option>Ferida neoplásica / fúngica</option>
+          <option>Outro</option>
+        </select>
+
+        <label>Localização</label>
+        <select id="location">
+          <option value="">— Selecione —</option>
+          <option>Sacro / cóccix</option>
+          <option>Calcâneo</option>
+          <option>Região glútea</option>
+          <option>Tornozelo / maléolo</option>
+          <option>Coxa / perna</option>
+          <option>Dorso / tórax</option>
+          <option>Abdômen</option>
+          <option>Membro superior</option>
+          <option>Cabeça / pescoço</option>
+          <option>Outro</option>
+        </select>
+
+        <label>Dimensão estimada (cm)</label>
+        <input type="number" id="size" placeholder="Ex: 5" min="0" step="0.5"/>
+
+        <label>Tempo de evolução</label>
+        <select id="duration">
+          <option value="">— Selecione —</option>
+          <option>Aguda (< 48 h)</option>
+          <option>Subaguda (2–7 dias)</option>
+          <option>Crônica (> 7 dias)</option>
+        </select>
+
+        <label>Observações clínicas</label>
+        <textarea id="notes" placeholder="Ex: DM2, vasopressor, alergia a prata, odor fétido, imunossuprimido..."></textarea>
+
+        <button class="analyze-btn" id="analyze-btn" disabled>
+          <span id="btn-spinner-slot">🔬</span>
+          <span id="btn-text">Analisar com IA</span>
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── SCREEN: Result ── -->
+  <div class="screen" id="screen-result">
+    <div id="result-empty" class="result-empty">
+      <div class="re-icon">🩹</div>
+      <strong>Nenhuma avaliação ainda</strong>
+      <p>Vá à aba <b>Avaliar</b>, envie a foto e preencha o contexto clínico para ver o resultado aqui.</p>
+    </div>
+    <div id="result-content" style="display:none"></div>
+  </div>
+
+  <!-- ── SCREEN: Info ── -->
+  <div class="screen" id="screen-info">
+
+    <div class="card">
+      <div class="card-head">🩺 Sobre o WoundAI</div>
+      <div class="card-body">
+        <div class="info-section">
+          <div class="info-title">📚 Base de conhecimento</div>
+          <div class="info-item"><div class="info-em">🇧🇷</div><div><div>SOBEST</div><p>Sociedade Brasileira de Enfermagem em Dermatologia</p></div></div>
+          <div class="info-item"><div class="info-em">🌍</div><div><div>EPUAP / NPIAP</div><p>Classificação e prevenção de lesões por pressão</p></div></div>
+          <div class="info-item"><div class="info-em">🌐</div><div><div>EWMA / WOCN</div><p>Diretrizes europeias e norte-americanas de curativos</p></div></div>
+          <div class="info-item"><div class="info-em">🇪🇸</div><div><div>GNEAUPP</div><p>Grupo nacional espanhol de úlceras por pressão</p></div></div>
+        </div>
+
+        <div class="info-section">
+          <div class="info-title">🩹 Coberturas avaliadas</div>
+          <div class="info-item"><div class="info-em">💧</div><div><div>Hidrofibra / Alginato</div><p>Feridas com exsudato moderado a abundante</p></div></div>
+          <div class="info-item"><div class="info-em">🧪</div><div><div>Prata iônica / PHMB</div><p>Controle de biofilme e infecção</p></div></div>
+          <div class="info-item"><div class="info-em">🟦</div><div><div>Espuma (foam) / Silicone</div><p>Absorção e proteção perilesional</p></div></div>
+          <div class="info-item"><div class="info-em">🟩</div><div><div>Hidrogel / Hidrocoloide</div><p>Desbridamento autolítico e feridas secas</p></div></div>
+          <div class="info-item"><div class="info-em">🔵</div><div><div>Carvão ativado</div><p>Feridas com odor fétido / neoplásicas</p></div></div>
+          <div class="info-item"><div class="info-em">🟡</div><div><div>Ácidos graxos (AGE)</div><p>Prevenção e proteção perilesional</p></div></div>
+          <div class="info-item"><div class="info-em">🔴</div><div><div>Terapia por pressão negativa (TPN)</div><p>Feridas complexas e deiscências</p></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="disclaimer">
+      <strong>⚠️ Aviso Clínico Importante</strong><br>
+      Esta ferramenta é um <strong>suporte à decisão clínica</strong> baseado em IA. Não substitui a avaliação presencial do enfermeiro, o protocolo institucional ou a prescrição médica. Sempre valide as recomendações com sua equipe multiprofissional e conforme o contexto do paciente.
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* ── Register Service Worker ── */
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(()=>{});
+}
+
+/* ── PWA Install prompt ── */
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('install-hint').style.display = 'block';
+});
+document.getElementById('install-hint').addEventListener('click', () => {
+  if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; document.getElementById('install-hint').style.display='none'; }
+});
+
+/* ── Tab navigation ── */
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('screen-' + tab.dataset.tab).classList.add('active');
+  });
+});
+
+function switchToResult() {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelector('[data-tab="result"]').classList.add('active');
+  document.getElementById('screen-result').classList.add('active');
+}
+
+/* ── File / camera handling ── */
+const fileInput  = document.getElementById('file-input');
+const camInput   = document.getElementById('cam-input');
+const camBtn     = document.getElementById('cam-btn');
+const dropZone   = document.getElementById('drop-zone');
+const previewWrap= document.getElementById('preview-wrap');
+const previewImg = document.getElementById('preview-img');
+const clearBtn   = document.getElementById('clear-btn');
+const analyzeBtn = document.getElementById('analyze-btn');
+
+let imageBase64 = null, imageMime = 'image/jpeg';
+
+camBtn.addEventListener('click', () => camInput.click());
+fileInput.addEventListener('change', e => loadFile(e.target.files[0]));
+camInput.addEventListener('change', e => loadFile(e.target.files[0]));
+clearBtn.addEventListener('click', () => { imageBase64=null; previewWrap.style.display='none'; dropZone.style.display=''; fileInput.value=''; camInput.value=''; checkReady(); });
+
+function loadFile(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  imageMime = file.type;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const res = ev.target.result;
+    imageBase64 = res.split(',')[1];
+    previewImg.src = res;
+    previewWrap.style.display = 'block';
+    dropZone.style.display = 'none';
+    checkReady();
+  };
+  reader.readAsDataURL(file);
+}
+
+function checkReady() { analyzeBtn.disabled = !imageBase64; }
+
+/* ── Analyze ── */
+analyzeBtn.addEventListener('click', analyze);
+
+async function analyze() {
+  analyzeBtn.disabled = true;
+  const slot = document.getElementById('btn-spinner-slot');
+  const btnTxt = document.getElementById('btn-text');
+  slot.innerHTML = '<div class="spinner"></div>';
+  btnTxt.textContent = 'Analisando…';
+
+  switchToResult();
+  document.getElementById('result-empty').style.display = 'none';
+  const rc = document.getElementById('result-content');
+  rc.style.display = 'block';
+  rc.innerHTML = `<div class="card"><div class="card-body"><div class="skel"></div><div class="skel w80"></div><div class="skel w60"></div><div class="skel"></div><div class="skel w80"></div><div class="skel w40"></div></div></div>`;
+
+  const ctx = {
+    tipo:     document.getElementById('wound-type').value || 'não especificado',
+    local:    document.getElementById('location').value   || 'não especificado',
+    tamanho:  document.getElementById('size').value       || 'não informado',
+    evolucao: document.getElementById('duration').value   || 'não informado',
+    notas:    document.getElementById('notes').value      || 'nenhuma',
+  };
+
+  const systemPrompt = `Você é especialista em enfermagem de feridas e curativos, com base nas diretrizes SOBEST, GNEAUPP, EPUAP/NPIAP, WOCN e EWMA.
+Analise a imagem clínica e o contexto fornecido. Retorne APENAS JSON válido, sem texto, sem markdown, sem blocos de código.
+
+Estrutura obrigatória:
+{
+  "classificacao": {
+    "tipo": "string",
+    "estadio_ou_grau": "string ou null",
+    "fase_cicatrizacao": "Inflamatória|Proliferativa|Remodelação|Mista",
+    "severidade": "leve|moderada|grave",
+    "caracteristicas": ["array de achados"]
+  },
+  "leito_ferida": {
+    "tecidos": ["Granulação","Esfacelo","Necrose","Epitelização"],
+    "exsudato": "ausente|escasso|moderado|abundante",
+    "tipo_exsudato": "seroso|sanguinolento|serossanguinolento|purulento",
+    "bordas": "string",
+    "pele_perilesional": "string"
+  },
+  "sinais_infeccao": { "presentes": true|false, "sinais": ["lista"] },
+  "coberturas": [
+    { "prioridade": "1ª escolha", "nome": "", "categoria": "", "indicacao": "", "tecnica": "", "troca": "", "contraindicacao": "" },
+    { "prioridade": "2ª escolha", "nome": "", "categoria": "", "indicacao": "", "tecnica": "", "troca": "", "contraindicacao": "" },
+    { "prioridade": "Alternativa",  "nome": "", "categoria": "", "indicacao": "", "tecnica": "", "troca": "", "contraindicacao": "" }
+  ],
+  "cuidados_complementares": ["lista"],
+  "alertas": ["lista"],
+  "encaminhamento": "string ou Não necessário"
+}`;
+
+  const userPrompt = `Contexto: tipo=${ctx.tipo}, local=${ctx.local}, dimensão=${ctx.tamanho}cm, evolução=${ctx.evolucao}, obs=${ctx.notas}. Analise a imagem e retorne o JSON.`;
+
+  try {
+    // Tenta proxy CORS primeiro (necessário em mobile/GitHub Pages)
+    const ENDPOINTS = [
+      'https://anthropic-ai-proxy.vercel.app/v1/messages',
+      'https://corsproxy.io/?https://api.anthropic.com/v1/messages',
+    ];
+
+    const payload = {
+      model: 'claude-sonnet-4-6',
+      max_tokens: 1800,
+      system: systemPrompt,
+      messages: [{ role: 'user', content: [
+        { type: 'image', source: { type: 'base64', media_type: imageMime, data: imageBase64 } },
+        { type: 'text', text: userPrompt }
+      ]}]
+    };
+
+    let data = null;
+    let lastErr = null;
+
+    // Tenta endpoint direto primeiro, depois proxies
+    const allEndpoints = ['https://api.anthropic.com/v1/messages', ...ENDPOINTS];
+    for (const url of allEndpoints) {
+      try {
+        const headers = { 'Content-Type': 'application/json' };
+        // Adiciona anthropic-version para proxies que repassam headers
+        if (!url.includes('corsproxy')) headers['anthropic-version'] = '2023-06-01';
+        const resp = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
+        if (!resp.ok) { lastErr = `HTTP ${resp.status}`; continue; }
+        data = await resp.json();
+        if (data.error) { lastErr = data.error.message; data = null; continue; }
+        break; // sucesso
+      } catch(e) { lastErr = e.message; }
+    }
+
+    if (!data) throw new Error(lastErr || 'Não foi possível conectar à IA. Verifique sua internet.');
+    const raw = data.content.map(b => b.text||'').join('');
+    const parsed = JSON.parse(raw.replace(/```json|```/g,'').trim());
+    renderResult(parsed, rc);
+  } catch(err) {
+    rc.innerHTML = `<div class="error-box">❌ <strong>Erro:</strong> ${err.message}<br><br>
+      <small>💡 <strong>Solução:</strong> Abra o app pelo link do Claude.ai em vez do GitHub Pages para usar a IA sem restrições.</small>
+    </div>`;
+  } finally {
+    analyzeBtn.disabled = false;
+    slot.textContent = '🔬';
+    btnTxt.textContent = 'Analisar com IA';
+  }
+}
+
+/* ── Render result ── */
+function renderResult(d, container) {
+  const cls   = d.classificacao     || {};
+  const leito = d.leito_ferida      || {};
+  const inf   = d.sinais_infeccao   || {};
+  const covs  = d.coberturas        || [];
+  const cares = d.cuidados_complementares || [];
+  const alerts= d.alertas           || [];
+
+  const sevMap = { leve:['sev-low','🟢 Leve'], moderada:['sev-medium','🟡 Moderada'], grave:['sev-high','🔴 Grave'] };
+  const [sevCls, sevLabel] = sevMap[cls.severidade] || ['sev-medium','⚪ Não definida'];
+
+  const prioClass = { '1ª escolha':'cb-1', '2ª escolha':'cb-2', 'Alternativa':'cb-3' };
+
+  let h = `<div class="card"><div class="card-head">📊 Avaliação Clínica</div><div class="card-body">`;
+
+  /* Severity + stage */
+  h += `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+    <span class="severity ${sevCls}">${sevLabel}</span>
+    ${cls.estadio_ou_grau ? `<span class="tag blue">${cls.estadio_ou_grau}</span>` : ''}
+    ${cls.fase_cicatrizacao ? `<span class="tag">Fase: ${cls.fase_cicatrizacao}</span>` : ''}
+  </div>`;
+  h += `<div style="font-size:14px;font-weight:600;margin-bottom:8px;">${cls.tipo||'—'}</div>`;
+  if (cls.caracteristicas?.length) h += `<div class="tags">${cls.caracteristicas.map(c=>`<span class="tag">${c}</span>`).join('')}</div>`;
+  h += `</div></div>`;
+
+  /* Wound bed */
+  h += `<div class="card"><div class="card-head">🔬 Leito da Ferida</div><div class="card-body">
+    <div class="bed-grid">
+      <div class="bed-item"><div class="bed-item-label">Tecidos</div><div class="bed-item-val">${(leito.tecidos||[]).join(', ')||'—'}</div></div>
+      <div class="bed-item"><div class="bed-item-label">Exsudato</div><div class="bed-item-val">${leito.exsudato||'—'}${leito.tipo_exsudato ? ' · '+leito.tipo_exsudato : ''}</div></div>
+      <div class="bed-item"><div class="bed-item-label">Bordas</div><div class="bed-item-val">${leito.bordas||'—'}</div></div>
+      <div class="bed-item"><div class="bed-item-label">Perilesional</div><div class="bed-item-val">${leito.pele_perilesional||'—'}</div></div>
+    </div>
+  </div></div>`;
+
+  /* Infection */
+  if (inf.presentes && inf.sinais?.length) {
+    h += `<div class="card"><div class="card-head">⚠️ Sinais de Infecção</div><div class="card-body">`;
+    h += inf.sinais.map(s=>`<div class="precaution">🔴 ${s}</div>`).join('');
+    h += `</div></div>`;
+  }
+
+  /* Coverage */
+  h += `<div class="card"><div class="card-head">🩹 Coberturas Recomendadas</div><div class="card-body">`;
+  h += covs.map(c=>`
+    <div class="cov-card">
+      <span class="cov-badge ${prioClass[c.prioridade]||'cb-3'}">${c.prioridade}</span>
+      <div class="cov-name">${c.nome}</div>
+      <div class="cov-cat">${c.categoria}</div>
+      <div class="cov-row"><span>Indicação: </span>${c.indicacao}</div>
+      <div class="cov-row"><span>Técnica: </span>${c.tecnica}</div>
+      <div class="cov-row"><span>Troca: </span>${c.troca}</div>
+      ${c.contraindicacao ? `<div class="cov-row" style="color:var(--warn)">⚠️ ${c.contraindicacao}</div>` : ''}
+    </div>`).join('');
+  h += `</div></div>`;
+
+  /* Complementary */
+  if (cares.length) {
+    h += `<div class="card"><div class="card-head">🔧 Cuidados Complementares</div><div class="card-body">`;
+    h += `<ul style="padding-left:16px;font-size:13px;line-height:1.9;">${cares.map(c=>`<li>${c}</li>`).join('')}</ul>`;
+    h += `</div></div>`;
+  }
+
+  /* Alerts */
+  if (alerts.length) {
+    h += `<div class="card"><div class="card-head">🚨 Alertas</div><div class="card-body">`;
+    h += alerts.map(a=>`<div class="precaution">⚠️ ${a}</div>`).join('');
+    h += `</div></div>`;
+  }
+
+  /* Referral */
+  if (d.encaminhamento && !/não necessário/i.test(d.encaminhamento)) {
+    h += `<div class="referral">📩 <strong>Encaminhamento:</strong> ${d.encaminhamento}</div>`;
+  }
+
+  container.innerHTML = h;
+}
+</script>
+</body>
+</html>
